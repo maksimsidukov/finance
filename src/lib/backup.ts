@@ -23,6 +23,12 @@ const historyItem = bill.extend({
   settledAt: timestamp.optional(),
 })
 const salaryChange = z.object({ date: z.iso.date(), gross: money })
+const vacation = z.object({
+  id,
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
+  payout: z.object({ date: z.iso.date(), gross: money.positive() }).optional(),
+}).refine(({ startDate, endDate }) => startDate <= endDate)
 
 const backupSchema = z.object({
   format: z.literal('mandatory-payments'),
@@ -52,6 +58,9 @@ const backupSchema = z.object({
       .refine((items) => new Set(items.map((item) => item.id)).size === items.length),
     salaryChanges: z.array(salaryChange)
       .refine((items) => new Set(items.map((item) => item.date)).size === items.length),
+    vacations: z.array(vacation)
+      .refine((items) => new Set(items.map((item) => item.id)).size === items.length)
+      .default([]),
   }),
 })
 
@@ -62,6 +71,7 @@ export function serializeBackup(data: BackupData): string {
 export function parseBackup(text: string): BackupData {
   const { payments, salarySettings } = backupSchema.parse(JSON.parse(text.replace(/^\uFEFF/, '')))
   salarySettings.salaryChanges.sort((a, b) => a.date.localeCompare(b.date))
+  salarySettings.vacations.sort((a, b) => a.startDate.localeCompare(b.startDate))
   return { payments, salarySettings }
 }
 

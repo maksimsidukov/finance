@@ -17,6 +17,13 @@ export interface SalaryChange {
   gross: number
 }
 
+export interface SalaryVacation {
+  id: string
+  startDate: string
+  endDate: string
+  payout?: { date: string; gross: number }
+}
+
 export interface SalarySettings {
   /** Оклад до НДФЛ, ₽/мес */
   grossSalary: number
@@ -32,6 +39,7 @@ export interface SalarySettings {
   advancePercent: number
   bonuses: SalaryBonus[]
   salaryChanges: SalaryChange[]
+  vacations: SalaryVacation[]
 }
 
 export const DEFAULT_SALARY_SETTINGS: SalarySettings = {
@@ -43,12 +51,13 @@ export const DEFAULT_SALARY_SETTINGS: SalarySettings = {
   advancePercent: 40,
   bonuses: [],
   salaryChanges: [],
+  vacations: [],
 }
 
 interface GrossPayout {
   id: string
   date: Date
-  kind: 'Аванс' | 'Расчёт' | 'Премия'
+  kind: 'Аванс' | 'Расчёт' | 'Премия' | 'Отпускные'
   shifted: boolean
   gross: number
   approximateCalendar: boolean
@@ -59,8 +68,12 @@ export interface PayoutInfo extends GrossPayout {
   net: number
 }
 
+function dateKey(date: Date): string {
+  return `${currentPeriodKey(date)}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 export function salaryOnDate(settings: SalarySettings, date: Date): number {
-  const dayKey = `${currentPeriodKey(date)}-${String(date.getDate()).padStart(2, '0')}`
+  const dayKey = dateKey(date)
   let effectiveChange: SalaryChange | undefined
   for (const change of settings.salaryChanges) {
     if (change.date <= dayKey && (!effectiveChange || change.date > effectiveChange.date)) {
@@ -78,8 +91,10 @@ function monthlyPayouts(settings: SalarySettings, year: number, month: number): 
   for (let day = 1; day <= lastDay; day++) {
     const date = new Date(year, month, day)
     if (!isWorkingDay(date)) continue
-    const gross = salaryOnDate(settings, date)
     workingDays++
+    const key = dateKey(date)
+    if (settings.vacations.some(({ startDate, endDate }) => startDate <= key && key <= endDate)) continue
+    const gross = salaryOnDate(settings, date)
     grossByDay += gross
     if (day <= 15) advanceByDay += gross
   }
@@ -117,7 +132,16 @@ export function calcPayouts(settings: SalarySettings, currentYear: number): Payo
     shifted: false,
     approximateCalendar: false,
   }))
-  const years = new Set([currentYear, currentYear + 1, ...bonuses.map((bonus) => bonus.date.getFullYear())])
+  const vacationPayouts = settings.vacations.flatMap(({ id, payout }): GrossPayout[] => payout ? [{
+    id: `vacation-${id}`,
+    date: new Date(`${payout.date}T00:00:00`),
+    gross: payout.gross,
+    kind: 'Отпускные',
+    shifted: false,
+    approximateCalendar: false,
+  }] : [])
+  const extraPayouts = [...bonuses, ...vacationPayouts]
+  const years = new Set([currentYear, currentYear + 1, ...extraPayouts.map((payout) => payout.date.getFullYear())])
 
   return [...years].sort((a, b) => a - b).flatMap((year) => {
     // Декабрьский расчёт может прийти в январе, а январская выплата — в предыдущем декабре.
@@ -125,7 +149,7 @@ export function calcPayouts(settings: SalarySettings, currentYear: number): Payo
       const month = new Date(year, index - 1, 1)
       return monthlyPayouts(settings, month.getFullYear(), month.getMonth())
     }).flat()
-    const payouts = [...regular, ...bonuses]
+    const payouts = [...regular, ...extraPayouts]
       .filter((payout) => payout.gross > 0 && payout.date.getFullYear() === year)
       .sort((a, b) => a.date.getTime() - b.date.getTime())
 

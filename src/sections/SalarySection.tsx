@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { workingDaysInMonth } from '@/lib/workCalendar'
 import { SalaryBonuses } from '@/sections/SalaryBonuses'
 import { SalaryChanges } from '@/sections/SalaryChanges'
+import { SalaryVacations } from '@/sections/SalaryVacations'
 
 function NumberField({
   id,
@@ -53,7 +54,7 @@ function NumberField({
 export function SalarySection({ payments, paidMap, periodKey, history, salary }: SalaryBudgetPayments & {
   salary: ReturnType<typeof useSalarySettings>
 }) {
-  const { settings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange } = salary
+  const { settings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange, saveVacation, removeVacation } = salary
   const [today, setToday] = useState(() => new Date().setHours(0, 0, 0, 0))
 
   useEffect(() => {
@@ -247,6 +248,7 @@ export function SalarySection({ payments, paidMap, periodKey, history, salary }:
       </Collapsible>
 
       <SalaryBonuses payouts={payouts.filter((payout) => payout.kind === 'Премия')} onAdd={addBonus} onRemove={removeBonus} />
+      <SalaryVacations vacations={settings.vacations} onSave={saveVacation} onRemove={removeVacation} />
 
       {/* Сводка за год */}
       <section aria-label="Сводка за год" className="rounded-2xl border bg-card p-5 shadow-sm">

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { readStoredData } from '@/lib/backup'
-import { DEFAULT_SALARY_SETTINGS, type SalaryBonus, type SalaryChange, type SalarySettings } from '@/lib/salary'
+import { DEFAULT_SALARY_SETTINGS, type SalaryBonus, type SalaryChange, type SalarySettings, type SalaryVacation } from '@/lib/salary'
 
 const STORAGE_KEY = 'mandatory-payments/salary/v1'
 
@@ -13,6 +13,7 @@ function load(): SalarySettings {
       ...parsed,
       bonuses: Array.isArray(parsed.bonuses) ? parsed.bonuses : [],
       salaryChanges: Array.isArray(parsed.salaryChanges) ? parsed.salaryChanges : [],
+      vacations: Array.isArray(parsed.vacations) ? parsed.vacations : [],
     }
   } catch {
     return DEFAULT_SALARY_SETTINGS
@@ -46,5 +47,17 @@ export function useSalarySettings() {
     setSettings((s) => ({ ...s, salaryChanges: s.salaryChanges.filter((change) => change.date !== date) }))
   }, [])
 
-  return { settings, restore: setSettings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange }
+  const saveVacation = useCallback((vacation: SalaryVacation) => {
+    setSettings((s) => ({
+      ...s,
+      vacations: [...s.vacations.filter(({ id }) => id !== vacation.id), vacation]
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    }))
+  }, [])
+
+  const removeVacation = useCallback((id: string) => {
+    setSettings((s) => ({ ...s, vacations: s.vacations.filter((vacation) => vacation.id !== id) }))
+  }, [])
+
+  return { settings, restore: setSettings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange, saveVacation, removeVacation }
 }
