@@ -12,7 +12,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
-import { useSalarySettings } from '@/hooks/useSalarySettings'
+import type { useSalarySettings } from '@/hooks/useSalarySettings'
 import { calcPayouts, salaryOnDate, summarizePayouts } from '@/lib/salary'
 import { calcNextSalaryBudget, type SalaryBudgetPayments } from '@/lib/salaryBudget'
 import { effectiveRate, marginalRate } from '@/lib/ndfl'
@@ -50,8 +50,10 @@ function NumberField({
   )
 }
 
-export function SalarySection({ payments, paidMap, periodKey, history }: SalaryBudgetPayments) {
-  const { settings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange } = useSalarySettings()
+export function SalarySection({ payments, paidMap, periodKey, history, salary }: SalaryBudgetPayments & {
+  salary: ReturnType<typeof useSalarySettings>
+}) {
+  const { settings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange } = salary
   const [today, setToday] = useState(() => new Date().setHours(0, 0, 0, 0))
 
   useEffect(() => {

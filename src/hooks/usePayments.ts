@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { HistoryItem, PaymentsState, PeriodSnapshot } from '@/types/payment'
 import { currentPeriodKey, periodLabelForKey } from '@/lib/format'
-
-const STORAGE_KEY = 'mandatory-payments/v1'
+import { readStoredData } from '@/lib/backup'
 
 function uid(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -22,20 +21,14 @@ function emptyState(): PaymentsState {
 }
 
 function loadState(): PaymentsState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return emptyState()
-    const parsed = JSON.parse(raw) as PaymentsState
-    if (!Array.isArray(parsed.payments) || !Array.isArray(parsed.history)) return emptyState()
-    return {
-      payments: parsed.payments,
-      periodKey: parsed.periodKey,
-      periodLabel: parsed.periodLabel,
-      paidMap: parsed.paidMap ?? {},
-      history: parsed.history,
-    }
-  } catch {
-    return emptyState()
+  const parsed = readStoredData()
+  if (!parsed || !Array.isArray(parsed.payments) || !Array.isArray(parsed.history)) return emptyState()
+  return {
+    payments: parsed.payments,
+    periodKey: parsed.periodKey,
+    periodLabel: parsed.periodLabel,
+    paidMap: parsed.paidMap ?? {},
+    history: parsed.history,
   }
 }
 
@@ -94,13 +87,9 @@ export function usePayments() {
     }
   }, [])
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    } catch {
-      // переполнение localStorage — молча игнорируем, данные останутся в памяти
-    }
-  }, [state])
+  const restore = useCallback((data: PaymentsState) => {
+    setState(rollToCurrentMonth(data))
+  }, [])
 
   const addPayment = useCallback((draft: PaymentDraft) => {
     setState((s) => ({
@@ -179,6 +168,8 @@ export function usePayments() {
   }, [state.payments, state.paidMap])
 
   return {
+    state,
+    restore,
     payments: sortedPayments,
     paidMap: state.paidMap,
     history: state.history,

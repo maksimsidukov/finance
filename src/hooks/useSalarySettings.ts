@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { readStoredData } from '@/lib/backup'
 import { DEFAULT_SALARY_SETTINGS, type SalaryBonus, type SalaryChange, type SalarySettings } from '@/lib/salary'
 
 const STORAGE_KEY = 'mandatory-payments/salary/v1'
 
 function load(): SalarySettings {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_SALARY_SETTINGS
-    const parsed = JSON.parse(raw) as Partial<SalarySettings>
+    const parsed = readStoredData()?.salarySettings
+      ?? (JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<SalarySettings>)
     return {
       ...DEFAULT_SALARY_SETTINGS,
       ...parsed,
@@ -21,14 +21,6 @@ function load(): SalarySettings {
 
 export function useSalarySettings() {
   const [settings, setSettings] = useState<SalarySettings>(load)
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
-    } catch {
-      // ignore
-    }
-  }, [settings])
 
   const update = useCallback((patch: Partial<SalarySettings>) => {
     setSettings((s) => ({ ...s, ...patch }))
@@ -54,5 +46,5 @@ export function useSalarySettings() {
     setSettings((s) => ({ ...s, salaryChanges: s.salaryChanges.filter((change) => change.date !== date) }))
   }, [])
 
-  return { settings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange }
+  return { settings, restore: setSettings, update, addBonus, removeBonus, saveSalaryChange, removeSalaryChange }
 }

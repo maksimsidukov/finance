@@ -1,16 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PaymentDialog } from '@/components/PaymentDialog'
+import { BackupDialog } from '@/components/BackupDialog'
 import { CurrentPeriod } from '@/sections/CurrentPeriod'
 import { HistorySection } from '@/sections/HistorySection'
 import { SalarySection } from '@/sections/SalarySection'
 import { usePayments } from '@/hooks/usePayments'
+import { useSalarySettings } from '@/hooks/useSalarySettings'
+import { persistBackupData, type BackupData } from '@/lib/backup'
 import type { Payment } from '@/types/payment'
 
 export default function Home() {
   const {
+    state: paymentState,
+    restore: restorePayments,
     payments,
     paidMap,
     history,
@@ -24,6 +29,22 @@ export default function Home() {
     setHistoryPaymentSettled,
     startNewPeriod,
   } = usePayments()
+  const salary = useSalarySettings()
+  const { settings: salarySettings, restore: restoreSalarySettings } = salary
+
+  useEffect(() => {
+    try {
+      persistBackupData({ payments: paymentState, salarySettings })
+    } catch {
+      // Данные остаются в памяти, если хранилище браузера недоступно.
+    }
+  }, [paymentState, salarySettings])
+
+  function restore(data: BackupData) {
+    persistBackupData(data)
+    restorePayments(data.payments)
+    restoreSalarySettings(data.salarySettings)
+  }
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Payment | null>(null)
@@ -32,13 +53,14 @@ export default function Home() {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-xl px-4 pb-28 pt-6 sm:pt-10">
       <header className="mb-6 flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
           <Wallet className="size-5" />
         </span>
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Обязательные платежи</h1>
           <p className="text-sm text-muted-foreground">Текущий период: {periodLabel}</p>
         </div>
+        <BackupDialog data={{ payments: paymentState, salarySettings }} onRestore={restore} />
       </header>
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -71,7 +93,7 @@ export default function Home() {
         </TabsContent>
 
         <TabsContent value="salary">
-          <SalarySection payments={payments} paidMap={paidMap} periodKey={periodKey} history={history} />
+          <SalarySection payments={payments} paidMap={paidMap} periodKey={periodKey} history={history} salary={salary} />
         </TabsContent>
       </Tabs>
 
